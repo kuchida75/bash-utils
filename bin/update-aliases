@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# update-aliases — append or update a managed block in ~/.bash_aliases
+set -euo pipefail
+ALIAS_FILE="${HOME}/.bash_aliases"
+BEGIN="# >>> bash-utils aliases BEGIN >>>"
+END="# <<< bash-utils aliases END <<<"
+
+BLOCK=$(cat <<'EOF'
+alias ll='eza -lh --icons --git'
+alias la='eza -lah --icons'
+alias gs='git status -sb'
+alias gc='git commit -m'
+alias gp='git push'
+alias update='sudo apt update && sudo apt upgrade -y && sudo apt autoremove -y'
+alias extract='dtrx'
+alias compress='tar -czvf'
+alias ports='sudo lsof -i -P -n | grep LISTEN'
+EOF
+)
+
+mkdir -p "$(dirname "$ALIAS_FILE")"
+touch "$ALIAS_FILE"
+
+# Remove old managed block if present
+if grep -q "^${BEGIN}$" "$ALIAS_FILE"; then
+  awk -v b="$BEGIN" -v e="$END" '
+    $0==b {skip=1; next}
+    $0==e {skip=0; next}
+    !skip {print}
+  ' "$ALIAS_FILE" > "${ALIAS_FILE}.tmp"
+  mv "${ALIAS_FILE}.tmp" "$ALIAS_FILE"
+fi
+
+{
+  echo "$BEGIN"
+  echo "$BLOCK"
+  echo "$END"
+} >> "$ALIAS_FILE"
+
+echo "Updated $ALIAS_FILE. Reload your shell or run: source ~/.bash_aliases"

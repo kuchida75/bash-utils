@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# net-ping — ping sweep of the local /24 (or custom CIDR via arg)
+# Usage: net-ping [CIDR]   e.g., net-ping 192.168.1.0/24
+set -euo pipefail
+CIDR="${1:-}"
+if [[ -z "$CIDR" ]]; then
+  ip -4 addr show | awk '/inet / && $2 !~ /^127\./ {print $2}' | while read -r net; do
+    base="${net%.*}"
+    CIDR="${base}.0/24"
+    break
+  done
+fi
+if [[ -z "${CIDR}" ]]; then
+  echo "Could not detect local network. Provide CIDR, e.g.: net-ping 192.168.1.0/24" >&2
+  exit 1
+fi
+echo "Scanning: $CIDR"
+if command -v fping >/dev/null; then
+  fping -a -q -g "$CIDR" 2>/dev/null
+else
+  IFS=/ read -r base _ <<<"$CIDR"
+  base="${base%.*}"
+  for i in $(seq 1 254); do
+    ip="${base}.${i}"
+    ping -c1 -W1 "$ip" >/dev/null 2>&1 && echo "$ip" &
+  done
+  wait
+fi

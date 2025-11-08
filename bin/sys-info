@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# sys-info — quick system summary (CPU, GPU, memory, distro)
+set -e
+echo "=== System ==="
+uname -a || true
+command -v lsb_release >/dev/null && lsb_release -a 2>/dev/null | sed 's/^/ /' || true
+echo
+
+echo "=== CPU ==="
+grep -m1 'model name' /proc/cpuinfo | sed 's/^/ /' || true
+lscpu | grep -E 'Thread|Core|Socket|CPU\(' || true
+echo
+
+echo "=== Memory ==="
+grep -E 'MemTotal|MemFree|MemAvailable' /proc/meminfo | sed 's/^/ /' || true
+echo
+
+echo "=== GPU / Graphics ==="
+lspci | grep -E 'VGA|3D|Display' | sed 's/^/ /' || true
+if command -v nvidia-smi >/dev/null; then
+  echo
+  nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv,noheader 2>/dev/null | sed 's/^/ /'
+fi
+if command -v glxinfo >/dev/null; then
+  echo
+  glxinfo -B 2>/dev/null | sed 's/^/ /'
+fi
+echo
+
+echo "=== Disk ==="
+lsblk -o NAME,SIZE,TYPE,MOUNTPOINT | sed 's/^/ /' || true
+echo
+
+echo "=== Network ==="
+ip -4 addr show | sed 's/^/ /' || true
+ip route show | sed 's/^/ /' || true
+echo
+
+echo "=== Uptime ==="
+uptime -p | sed 's/^/ /' || true
